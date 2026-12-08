@@ -1,7 +1,6 @@
 /* =========================================================
-   会場での調整用（ここだけ書き換えれば OK）
-   保存してブラウザを再読み込み（F5）すると反映される。
-   抽選結果は保存されているので、再読み込みしても消えない。
+   くじ引き画面の見た目
+   会場での調整は、この :root { ... } の中だけを書き換えれば OK。
    ========================================================= */
 :root {
     /* --- 文字サイズ --- */
@@ -10,11 +9,10 @@
     --size-label: 30px;         /* 「選ばれた番号は:」 */
     --size-button: 30px;        /* くじ引きボタン */
     --size-remaining: 24px;     /* 残り人数 */
+    --size-progress: 36px;      /* 「当選 2 / 5 人」 */
 
     /* --- 色 --- */
-    --color-page-bg: #f0f0f0;   /* 画面全体の背景 */
     --color-card-bg: #ffffff;   /* 白いカード部分の背景 */
-    --color-text: #333;         /* 通常の文字 */
     --color-latest: rgb(255, 0, 107);  /* 一覧で最新の番号 */
     --color-remaining: #666;    /* 残り人数 */
     --color-border: #cecece;    /* 一覧の罫線 */
@@ -30,14 +28,11 @@
 
 /* ========================================================= */
 
-body {
-    font-family: Arial, sans-serif;
+#drawPage {
     display: flex;
     justify-content: center;
     align-items: center;
-    height: 100vh;
-    margin-left: 50px;
-    background-color: var(--color-page-bg);
+    width: 100%;
 }
 
 .container {
@@ -99,6 +94,13 @@ button:hover {
     color: var(--color-remaining);
 }
 
+#progress {
+    margin: 0;
+    font-size: var(--size-progress);
+    font-weight: bold;
+    color: var(--color-text);
+}
+
 #result_num {
     margin-top: 20px;
     font-size: var(--size-result-num);
@@ -132,10 +134,4 @@ td.absent,
 #result_num.absent {
     color: var(--color-absent);
     text-decoration: line-through;
-}
-
-/* ===== マウスカーソルを隠す ===== */
-html.hide-cursor,
-html.hide-cursor * {
-    cursor: none !important;
 }

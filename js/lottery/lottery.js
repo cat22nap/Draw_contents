@@ -1,3 +1,8 @@
+// =========================================================
+// くじ引き（抽選・抽選済み一覧・不在マーク・結果の保存）
+// 賞品スライドのことは知らない。どの賞品の抽選かは slides.js が openDrawPage() で教える。
+// =========================================================
+
 // ===== 設定 =====
 const START_NUMBER = 1;   // 開始番号
 const END_NUMBER = 88;    // 終了番号
@@ -30,33 +35,28 @@ const DRUMROLL_VOLUME = 0.8;
 const RESULT_VOLUME = 0.8;
 
 // 番号が決まった瞬間に、数字を拡大するアニメーションを出すなら true
-// （大きさや速さは styles.css の --reveal-... で調整）
+// （大きさや速さは lottery.css の --reveal-... で調整）
 const REVEAL_ANIMATION = true;
 
 // 不在マーク：当選者がその場にいなかった番号に取り消し線を付ける
 // ・ABSENT_KEY を押す → 直前に引いた番号に付ける（もう一度押すと外す）
 // ・一覧の数字をクリック → その番号に付ける／外す（あとから変更したいとき用）
+// 不在の人は当選人数に数えないので、その分だけ引き直せる
 const ABSENT_MARK_ENABLED = true;
 const ABSENT_KEY = 'KeyX';     // X キー
 
-// マウスカーソルを自動で隠す（抽選中と、マウスを動かさずに一定時間たったとき）
-const HIDE_CURSOR = true;
-const CURSOR_HIDE_DELAY = 2000;  // マウスを止めてから隠すまでの時間（ミリ秒）
-
-// 抽選を実行するキー（スペース・Enter・→・↓・PageDown）
-// プレゼン用リモコンの「次へ」ボタンは、たいてい → か PageDown を送る
-const DRAW_KEYS = ['Space', 'Enter', 'NumpadEnter', 'ArrowRight', 'ArrowDown', 'PageDown'];
-
-// リセットのキー操作：Shift + Backspace（確認ダイアログが出る）
-// 画面にはリセットボタンを置かない。開発者ツールのコンソールで resetDraw() と打ってもリセットできる
-
 // ===== 状態 =====
-const STORAGE_KEY = 'draw_contents.drawnNumbers';
+const STORAGE_KEY = 'draw_contents.draws';
 const ABSENT_STORAGE_KEY = 'draw_contents.absentNumbers';
-const drawnNumbers = loadList(STORAGE_KEY);               // 抽選済みの番号（引いた順）
+const draws = loadDraws();                                   // 抽選結果（引いた順）{ number, prize }
 const absentNumbers = new Set(loadList(ABSENT_STORAGE_KEY)); // 不在マークを付けた番号
 let shownNumber = null;   // 大きく表示中の当選番号
 let isDrawing = false;
+
+// 今の抽選画面の情報（openDrawPage() で設定される）
+// prize: 賞品の番号（賞品の区別がないときは null）　count: 当選人数（制限なしなら null）
+// isLast: 最後の賞品か（ボタンの文字を「終了」にするため）
+let drawContext = { prize: null, count: null, isLast: true };
 
 const sound = createSoundPlayer({
     enabled: SOUND_ENABLED,
@@ -67,57 +67,86 @@ const sound = createSoundPlayer({
 });
 
 // ===== 画面要素 =====
+const drawPage = document.getElementById('drawPage');
+const drawTitle = document.getElementById('drawTitle');
+const progress = document.getElementById('progress');
 const drawButton = document.getElementById('drawButton');
 const result = document.getElementById('result');
 const resultNum = document.getElementById('result_num');
+const listTitle = document.getElementById('listTitle');
 const table = document.getElementById('selectedTable');
 const remaining = document.getElementById('remaining');
 
-// ===== 保存・復元 =====
-function loadList(key) {
-    if (!SAVE_RESULTS) return [];
+// ===== 保存・復元（slides.js からも使う） =====
+function loadJSON(key) {
+    if (!SAVE_RESULTS) return null;
     try {
-        const saved = JSON.parse(localStorage.getItem(key));
-        return Array.isArray(saved) ? saved.filter(Number.isInteger) : [];
+        return JSON.parse(localStorage.getItem(key));
     } catch {
-        return [];
+        return null;
     }
 }
 
-function saveList(key, list) {
+function saveJSON(key, value) {
     if (!SAVE_RESULTS) return;
     try {
-        localStorage.setItem(key, JSON.stringify(list));
+        localStorage.setItem(key, JSON.stringify(value));
     } catch {
         // 保存できない環境でも抽選自体は続けられるようにする
     }
 }
 
-function saveAll() {
-    saveList(STORAGE_KEY, drawnNumbers);
-    saveList(ABSENT_STORAGE_KEY, [...absentNumbers]);
-}
-
-function resetDraw() {
-    if (isDrawing) return;
-    drawnNumbers.length = 0;
-    absentNumbers.clear();
+function removeSaved(key) {
     try {
-        localStorage.removeItem(STORAGE_KEY);
-        localStorage.removeItem(ABSENT_STORAGE_KEY);
+        localStorage.removeItem(key);
     } catch {}
-    shownNumber = null;
-    result.textContent = '開始';
-    resultNum.textContent = '';
-    resultNum.classList.remove('reveal');
-    renderTable();
-    renderRemaining();
 }
 
-// ===== 抽選 =====
+function loadList(key) {
+    const saved = loadJSON(key);
+    return Array.isArray(saved) ? saved.filter(Number.isInteger) : [];
+}
+
+function loadDraws() {
+    const saved = loadJSON(STORAGE_KEY);
+    if (!Array.isArray(saved)) return [];
+    return saved.filter((d) => d && Number.isInteger(d.number)
+        && (d.prize === null || Number.isInteger(d.prize)));
+}
+
+function saveLottery() {
+    saveJSON(STORAGE_KEY, draws);
+    saveJSON(ABSENT_STORAGE_KEY, [...absentNumbers]);
+}
+
+// 抽選結果と不在マークを消す
+function resetLottery() {
+    if (isDrawing) return;
+    draws.length = 0;
+    absentNumbers.clear();
+    removeSaved(STORAGE_KEY);
+    removeSaved(ABSENT_STORAGE_KEY);
+}
+
+// ===== 集計 =====
+// 今の抽選画面の賞品で引いた番号（引いた順）
+function currentNumbers() {
+    return draws.filter((d) => d.prize === drawContext.prize).map((d) => d.number);
+}
+
+// 不在マークの付いていない当選者の人数
+function winnerCount() {
+    return currentNumbers().filter((n) => !absentNumbers.has(n)).length;
+}
+
+// 今の賞品の当選人数がそろったか（人数の制限がないときは常に false）
+function isLotteryDone() {
+    return drawContext.count !== null && winnerCount() >= drawContext.count;
+}
+
 // まだ引かれていない番号の一覧を返す
 function getAvailableNumbers() {
-    const excluded = new Set([...EXCLUDED_NUMBERS, ...drawnNumbers]);
+    const excluded = new Set([...EXCLUDED_NUMBERS, ...draws.map((d) => d.number)]);
     const numbers = [];
     for (let n = START_NUMBER; n <= END_NUMBER; n++) {
         if (!excluded.has(n)) numbers.push(n);
@@ -129,6 +158,7 @@ function pickRandom(array) {
     return array[Math.floor(Math.random() * array.length)];
 }
 
+// ===== 抽選 =====
 function startDraw() {
     // 抽選中は受け付けない（同じ番号が2回出るのを防ぐ）
     if (isDrawing) return;
@@ -141,6 +171,7 @@ function startDraw() {
         return;
     }
 
+    const prize = drawContext.prize;
     isDrawing = true;
     drawButton.disabled = true;
     result.textContent = '';
@@ -160,45 +191,82 @@ function startDraw() {
         sound.playResult();
 
         const drawnNumber = pickRandom(availableNumbers);
-        drawnNumbers.push(drawnNumber);
-        saveAll();
+        draws.push({ number: drawnNumber, prize });
+        saveLottery();
 
         result.textContent = '選ばれた番号は:';
         resultNum.textContent = drawnNumber;
         shownNumber = drawnNumber;
         if (REVEAL_ANIMATION) playReveal();
-        renderTable();
-        renderRemaining();
 
         isDrawing = false;
-        drawButton.disabled = false;
+        renderDrawStatus();
     }, DRAW_DURATION);
 }
 
 // ===== 不在マーク =====
 function toggleAbsent(number) {
-    if (!ABSENT_MARK_ENABLED || isDrawing || !drawnNumbers.includes(number)) return;
+    if (!ABSENT_MARK_ENABLED || isDrawing || drawPage.hidden) return;
+    if (!currentNumbers().includes(number)) return;
     if (absentNumbers.has(number)) {
         absentNumbers.delete(number);
     } else {
         absentNumbers.add(number);
     }
-    saveAll();
-    renderTable();
+    saveLottery();
+    renderDrawStatus();
+}
+
+// この賞品で直前に引いた番号の不在マークを付ける／外す
+function toggleAbsentLast() {
+    const numbers = currentNumbers();
+    if (numbers.length > 0) toggleAbsent(numbers[numbers.length - 1]);
 }
 
 // ===== 表示 =====
+// 抽選画面を開く
+// title: 画面上部の見出し　listTitle: 一覧の見出し（省略すると元の文言のまま）
+function openDrawPage({ prize = null, count = null, isLast = true, title, listTitle: listHeading } = {}) {
+    drawContext = { prize, count, isLast };
+    if (title !== undefined) drawTitle.textContent = title;
+    if (listHeading !== undefined) listTitle.textContent = listHeading;
+    progress.hidden = count === null;
+
+    // この賞品で最後に引いた番号を表示し直す
+    const numbers = currentNumbers();
+    shownNumber = numbers.length > 0 ? numbers[numbers.length - 1] : null;
+    result.textContent = shownNumber === null ? '開始' : '選ばれた番号は:';
+    resultNum.textContent = shownNumber === null ? '' : shownNumber;
+    resultNum.classList.remove('reveal');
+    renderDrawStatus();
+}
+
+// 一覧・人数・ボタンを描き直す
+function renderDrawStatus() {
+    renderTable();
+    renderRemaining();
+
+    if (drawContext.count !== null) {
+        progress.textContent = `当選 ${winnerCount()} / ${drawContext.count} 人`;
+    }
+
+    const done = isLotteryDone();
+    drawButton.textContent = !done ? 'くじ引き' : (drawContext.isLast ? '終了' : '次の賞品へ');
+    drawButton.disabled = isDrawing || (done && drawContext.isLast);
+}
+
 // 抽選済み一覧を描き直す
 // 上から下へ MAX_ROW 個ずつ並べ、埋まったら右の列へ進む。最新の番号だけ強調する。
 function renderTable() {
+    const numbers = currentNumbers();
     table.innerHTML = '';
-    drawnNumbers.forEach((number, i) => {
+    numbers.forEach((number, i) => {
         const rowIndex = i % MAX_ROW;
         const row = table.rows[rowIndex] || table.insertRow(-1);
         const cell = row.insertCell(-1);
         cell.textContent = number;
         cell.dataset.number = number;
-        cell.className = (i === drawnNumbers.length - 1) ? 'last-child' : 'first-child';
+        cell.className = (i === numbers.length - 1) ? 'last-child' : 'first-child';
         if (absentNumbers.has(number)) cell.classList.add('absent');
     });
     // 大きく表示中の番号にも不在マークを反映する
@@ -223,60 +291,11 @@ function playReveal() {
     resultNum.classList.add('reveal');
 }
 
-// ===== マウスカーソル =====
-let cursorTimer = null;
-
-function hideCursor() {
-    clearTimeout(cursorTimer);
-    document.documentElement.classList.add('hide-cursor');
-}
-
-function showCursorForAWhile() {
-    document.documentElement.classList.remove('hide-cursor');
-    clearTimeout(cursorTimer);
-    cursorTimer = setTimeout(hideCursor, CURSOR_HIDE_DELAY);
-}
-
-// ===== 操作 =====
-drawButton.addEventListener('click', startDraw);
-
+// ===== 初期設定 =====
 table.addEventListener('click', (e) => {
     const cell = e.target.closest('td');
     if (cell) toggleAbsent(Number(cell.dataset.number));
 });
 
-document.addEventListener('keydown', (e) => {
-    // リセット：Shift + Backspace
-    if (e.shiftKey && e.code === 'Backspace') {
-        e.preventDefault();
-        if (!isDrawing && confirm('抽選結果をすべて消去して最初からやり直しますか？')) {
-            resetDraw();
-        }
-        return;
-    }
-
-    // 不在マーク：直前に引いた番号
-    if (e.code === ABSENT_KEY && !e.ctrlKey && !e.altKey && !e.metaKey) {
-        if (!e.repeat && drawnNumbers.length > 0) {
-            toggleAbsent(drawnNumbers[drawnNumbers.length - 1]);
-        }
-        return;
-    }
-
-    if (DRAW_KEYS.includes(e.code)) {
-        // ボタンにフォーカスがあるときの二重実行や、ページのスクロールを防ぐ
-        e.preventDefault();
-        if (!e.repeat) startDraw();
-    }
-});
-
-if (HIDE_CURSOR) {
-    document.addEventListener('mousemove', showCursorForAWhile);
-    showCursorForAWhile();
-}
-
-// ===== 初期表示 =====
 remaining.hidden = !SHOW_REMAINING;
 table.classList.toggle('absent-enabled', ABSENT_MARK_ENABLED);
-renderTable();
-renderRemaining();

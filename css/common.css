@@ -1,0 +1,33 @@
+/* =========================================================
+   共通の見た目（画面全体）
+   会場での調整は、各ファイル先頭の :root { ... } の中だけを書き換える。
+   保存してブラウザを再読み込み（F5）すると反映される。
+   抽選結果は保存されているので、再読み込みしても消えない。
+   ========================================================= */
+:root {
+    --color-page-bg: #f0f0f0;   /* 画面全体の背景 */
+    --color-text: #333;         /* 通常の文字 */
+}
+
+/* ========================================================= */
+
+/* display を指定した要素でも hidden 属性で確実に隠す */
+[hidden] {
+    display: none !important;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    margin: 0 0 0 50px;  /* 上下の余白をなくして、スクロールバーが出ないようにする */
+    background-color: var(--color-page-bg);
+}
+
+/* ===== マウスカーソルを隠す ===== */
+html.hide-cursor,
+html.hide-cursor * {
+    cursor: none !important;
+}

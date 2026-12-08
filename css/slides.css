@@ -1,0 +1,63 @@
+/* =========================================================
+   賞品の発表スライドの見た目
+   会場での調整は、この :root { ... } の中だけを書き換えれば OK。
+   ========================================================= */
+:root {
+    --size-prize-rank: 140px;   /* 「3等」 */
+    --size-prize-name: 72px;    /* 賞品名 */
+    --size-prize-name-multiline: 52px;  /* 賞品名（2行以上のとき） */
+    --prize-image-height: 55vh; /* 写真の最大の高さ（画面の高さに対する割合。55vh = 55%）
+                                   等級や賞品名が大きいときは、画面に収まるよう自動で小さくなる */
+    --color-prize-rank: rgb(255, 0, 107);  /* 「3等」の色 */
+
+    /* --- 画面切り替えのアニメーション --- */
+    --slide-duration: 0.6s;     /* ふわっと表示する時間 */
+}
+
+/* ========================================================= */
+
+#prizePage {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    text-align: center;
+    color: var(--color-text);
+}
+
+#prizeRank {
+    margin: 0;
+    font-size: var(--size-prize-rank);
+    font-weight: bold;
+    color: var(--color-prize-rank);
+}
+
+#prizeImage {
+    max-width: 90%;
+    max-height: var(--prize-image-height);
+    object-fit: contain;
+    border-radius: 10px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+}
+
+#prizeName {
+    margin: 20px 0 0;
+    font-size: var(--size-prize-name);
+    font-weight: bold;
+    white-space: pre-line;  /* PRIZES の name に書いた \n で改行する */
+}
+
+#prizeName.multiline {
+    font-size: var(--size-prize-name-multiline);
+}
+
+/* ===== 画面切り替えのアニメーション ===== */
+.slide-in {
+    animation: slide-in var(--slide-duration) ease-out;
+}
+
+@keyframes slide-in {
+    from { opacity: 0; transform: translateY(30px); }
+    to   { opacity: 1; transform: translateY(0); }
+}

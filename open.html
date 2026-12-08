@@ -4,28 +4,47 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>くじ引きシステム</title>
-    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/common.css">
+    <link rel="stylesheet" href="css/lottery.css">
+    <link rel="stylesheet" href="css/slides.css">
 </head>
 <body>
-    <div class="container">
-        <h1>くじ引きシステム</h1>
+    <!-- ===== 賞品の発表スライド（js/slides/slides.js の PRIZES で設定） ===== -->
+    <section id="prizePage" hidden>
+        <p id="prizeRank"></p>
+        <img id="prizeImage" alt="">
+        <p id="prizeName"></p>
+    </section>
 
-        <!-- くじ引きボタン -->
-        <button id="drawButton">くじ引き</button>
+    <!-- ===== くじ引き画面（js/lottery/lottery.js） ===== -->
+    <div id="drawPage">
+        <div class="container">
+            <h1 id="drawTitle">くじ引きシステム</h1>
 
-        <!-- 残り人数（表示/非表示は script.js の SHOW_REMAINING で切り替え） -->
-        <p id="remaining"></p>
+            <!-- 当選人数（賞品スライドを使うときだけ表示） -->
+            <p id="progress"></p>
 
-        <!-- 結果表示エリア -->
-        <h2 id="result">開始</h2>
-        <h1 id="result_num"></h1>
+            <!-- くじ引きボタン -->
+            <button id="drawButton">くじ引き</button>
+
+            <!-- 残り人数（表示/非表示は lottery.js の SHOW_REMAINING で切り替え） -->
+            <p id="remaining"></p>
+
+            <!-- 結果表示エリア -->
+            <h2 id="result">開始</h2>
+            <h1 id="result_num"></h1>
+        </div>
+        <div class="container list">
+            <h3 id="listTitle">抽選済み番号一覧</h3>
+            <table id="selectedTable">
+            </table>
+        </div>
     </div>
-    <div class="container list">
-        <h3>抽選済み番号一覧</h3>
-        <table id="selectedTable">
-        </table>
-    </div>
-    <script src="js/sound.js"></script>
-    <script src="js/script.js"></script>
+
+    <!-- 読み込む順番に意味があるので、入れ替えないこと -->
+    <script src="js/lottery/sound.js"></script>
+    <script src="js/lottery/lottery.js"></script>
+    <script src="js/slides/slides.js"></script>
+    <script src="js/main.js"></script>
 </body>
 </html>
